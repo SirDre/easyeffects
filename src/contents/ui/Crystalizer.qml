@@ -17,7 +17,7 @@
  * along with Easy Effects. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//pragma explanation: https://doc.qt.io/qt-6/qtqml-documents-structure.html
+// pragma explanation: https://doc.qt.io/qt-6/qtqml-documents-structure.html
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as Controls
@@ -80,7 +80,7 @@ Kirigami.ScrollablePage {
             }
 
             contentItem: ListView {
-                id: listview
+                id: mainListView
 
                 implicitWidth: contentItem.childrenRect.width < crystalizerPage.width ? contentItem.childrenRect.width : crystalizerPage.width - 4 * (cardControls.leftPadding + cardControls.rightPadding)
                 clip: true

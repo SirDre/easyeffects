@@ -17,7 +17,7 @@
  * along with Easy Effects. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//pragma explanation: https://doc.qt.io/qt-6/qtqml-documents-structure.html
+// pragma explanation: https://doc.qt.io/qt-6/qtqml-documents-structure.html
 pragma ComponentBehavior: Bound
 import QtCore
 import QtQuick
@@ -282,7 +282,7 @@ Kirigami.ScrollablePage {
                 }
 
                 contentItem: ListView {
-                    id: listview
+                    id: mainListView
 
                     implicitWidth: contentItem.childrenRect.width < midsideEqualizerPage.width ? contentItem.childrenRect.width : midsideEqualizerPage.width - 4 * (bandsCard.leftPadding + bandsCard.rightPadding)
                     clip: true

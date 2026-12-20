@@ -26,6 +26,7 @@
 #include <pipewire/thread-loop.h>
 #include <qmap.h>
 #include <qobject.h>
+#include <qthread.h>
 #include <qtmetamacros.h>
 #include <spa/utils/hook.h>
 #include <sys/types.h>
@@ -44,6 +45,10 @@
 #include "pw_objects.hpp"
 
 namespace pw {
+
+class PwWorker : public QObject {
+  Q_OBJECT
+};
 
 class Manager : public QObject {
   Q_OBJECT
@@ -65,7 +70,8 @@ class Manager : public QObject {
   explicit Manager(QObject* parent = nullptr);
 
   /**
-   * Deleting the default constructor because we want Qt to call our custom create method.
+   * Deleting the default constructor because we want Qt to call our custom
+   * create method.
    * If this is not done qml will create its own class instance.
    */
 
@@ -90,7 +96,8 @@ class Manager : public QObject {
 
     Q_ASSERT(qmlEngine->thread() == self().thread());
 
-    // Explicitly specify C++ ownership so that the engine doesn't delete the instance.
+    // Explicitly specify C++ ownership so that the engine doesn't delete
+    // the instance.
 
     QJSEngine::setObjectOwnership(&self(), QJSEngine::CppOwnership);
 
@@ -202,6 +209,10 @@ class Manager : public QObject {
 
   std::vector<LinkInfo> list_links;
   std::vector<DeviceInfo> list_devices;
+
+  PwWorker* worker;
+
+  QThread workerThread;
 
   void set_metadata_target_node(const uint& origin_id, const uint& target_id, const uint64_t& target_serial) const;
 };

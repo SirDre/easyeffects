@@ -73,7 +73,7 @@ ColumnLayout {
                 Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
             }
 
-            function updateRouteDescription() {
+            function updateRouteDescription(): string {
                 const proxyIndex = model.index(currentIndex, 0);
 
                 return model.data(proxyIndex, ModelNodes.DeviceRouteDescription);
@@ -144,7 +144,7 @@ ColumnLayout {
                 const presetName = preset.currentText;
                 const deviceRoute = device.deviceRouteDescription;
 
-                if (Common.isEmpty(presetName)) {
+                if (Common.emptyString(presetName)) {
                     return;
                 }
 
@@ -160,7 +160,7 @@ ColumnLayout {
         id: listviewRow
 
         ListView {
-            id: listView
+            id: mainListView
 
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -172,7 +172,7 @@ ColumnLayout {
             Kirigami.PlaceholderMessage {
                 anchors.centerIn: parent
                 width: parent.width - (Kirigami.Units.largeSpacing * 4)
-                visible: listView.count === 0
+                visible: mainListView.count === 0
                 text: i18n("Empty List") // qmllint disable
                 icon.name: "notification-empty"
             }

@@ -73,7 +73,7 @@ Kirigami.Dialog {
             id: listviewRow
 
             ListView {
-                id: mListView
+                id: mainListView
 
                 clip: true
                 reuseItems: true
@@ -85,7 +85,7 @@ Kirigami.Dialog {
                 Kirigami.PlaceholderMessage {
                     anchors.centerIn: parent
                     width: parent.width - (Kirigami.Units.largeSpacing * 4)
-                    visible: mListView.count === 0
+                    visible: mainListView.count === 0
                     text: i18n("Empty List") // qmllint disable
                 }
 
@@ -97,7 +97,7 @@ Kirigami.Dialog {
 
                     hoverEnabled: true
                     highlighted: false
-                    width: mListView.width
+                    width: mainListView.width
                     onClicked: {
                         control.pluginDB.kernelName = name;
                     }
@@ -130,8 +130,9 @@ Kirigami.Dialog {
                                 onTriggered: {
                                     const newName = newNameTextField.text;
 
-                                    // trim to exclude names containing only multiple spaces
-                                    if (!Common.isEmpty(newName.trim())) {
+                                    // trim to exclude names containing only
+                                    // multiple spaces
+                                    if (newName.trim().length !== 0) {
                                         if (PresetsManager.renameImpulseFile(listItemDelegate.name, newName) === true) {
                                             appWindow.showStatus(i18n("Renamed the %1 impulse to %2", `<strong>${listItemDelegate.name}</strong>`, `<strong>${newName}</strong>`), Kirigami.MessageType.Positive); // qmllint disable
 

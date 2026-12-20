@@ -77,9 +77,11 @@ Kirigami.ApplicationWindow {
              */
 
             /**
-             * The idea was doing what is described above. But for some reason Qt sometimes shows a warning about
-             * visible conflicting with visibility. And in the worse cases the window may never be shown. It does not
-             * matter how many times we restart EE. So for now letś disable the visibility management.
+             * The idea was doing what is described above. But for some reason
+             * Qt sometimes shows a warning about visible conflicting with
+             * visibility. And in the worse cases the window may never be
+             * shown. It does not matter how many times we restart EE. So for
+             * now let's disable the visibility management.
              */
 
             // appWindow.visibility = DbMain.visibility;
@@ -127,7 +129,7 @@ Kirigami.ApplicationWindow {
         DatabaseManager.enableAutosave(false);
     }
 
-    function openMappedPage(index) {
+    function openMappedPage(index: int) {
         const info = pagesMap[index];
 
         if (!info)
@@ -158,7 +160,7 @@ Kirigami.ApplicationWindow {
         DbMain.visiblePage = index;
     }
 
-    function showStatus(label, statusType = Kirigami.MessageType.Information, autohide = true) {
+    function showStatus(label: string, statusType = Kirigami.MessageType.Information, autohide = true) {
         autoHideStatusTimer.stop();
 
         statusMessage.type = statusType;
@@ -193,7 +195,7 @@ Kirigami.ApplicationWindow {
     Connections {
         target: PresetsManager
 
-        function onPresetLoadError(title, description) {
+        function onPresetLoadError(title: string, description: string) {
             appWindow.showStatus(`${title}. ${description}.`, Kirigami.MessageType.Error, false);
         }
     }
@@ -201,7 +203,7 @@ Kirigami.ApplicationWindow {
     Connections {
         target: Autostart
 
-        function onError(description) {
+        function onError(description: string) {
             appWindow.showStatus(`${description}`, Kirigami.MessageType.Error, false);
         }
     }
@@ -489,7 +491,7 @@ Kirigami.ApplicationWindow {
                     },
                     Kirigami.Action {
                         text: i18n("About Easy Effects") // qmllint disable
-                        icon.name: applicationId + "-symbolic"
+                        icon.name: `${applicationId}-symbolic`
                         displayHint: Kirigami.DisplayHint.AlwaysHide
                         onTriggered: {
                             appWindow.pageStack.pushDialogLayer(Qt.resolvedUrl("./AboutPage.qml"));
@@ -508,7 +510,8 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // Overlay instead of footer: resizing the window layout while toolbars are being set up crashes Qt.
+    // Overlay instead of footer: resizing the window layout while toolbars
+    // are being set up crashes Qt.
     Kirigami.InlineMessage {
         id: statusMessage
 

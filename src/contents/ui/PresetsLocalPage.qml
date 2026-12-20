@@ -111,7 +111,7 @@ ColumnLayout {
                         // remove the final preset extension if specified
                         const newName = newPresetName.text.replace(Validators.removeExtRegex, "");
                         // trim to exclude names containing only multiple spaces
-                        if (!Common.isEmpty(newName.trim())) {
+                        if (newName.trim().length !== 0) {
                             if (PresetsManager.add(columnLayout.pipeline, newName) === true) {
                                 newPresetName.accepted();
 
@@ -177,7 +177,7 @@ ColumnLayout {
         id: listviewRow
 
         ListView {
-            id: listView
+            id: mainListView
 
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -189,7 +189,7 @@ ColumnLayout {
             Kirigami.PlaceholderMessage {
                 anchors.centerIn: parent
                 width: parent.width - (Kirigami.Units.largeSpacing * 4)
-                visible: listView.count === 0
+                visible: mainListView.count === 0
                 text: i18n("Empty List") // qmllint disable
             }
 
@@ -200,7 +200,7 @@ ColumnLayout {
 
                 hoverEnabled: true
                 highlighted: false
-                width: listView.width
+                width: mainListView.width
                 checked: columnLayout.pipeline === 1 ? DbMain.lastLoadedOutputPreset === name : DbMain.lastLoadedInputPreset === name
                 onClicked: {
                     PresetsManager.loadLocalPresetFile(columnLayout.pipeline, name);
@@ -253,11 +253,13 @@ ColumnLayout {
                             text: i18n("Rename") // qmllint disable
                             icon.name: "dialog-ok"
                             onTriggered: {
-                                // remove the final preset extension if specified
+                                // remove the final preset extension if
+                                // specified
                                 const newName = newNameTextField.text.replace(Validators.removeExtRegex, "");
 
-                                // trim to exclude names containing only multiple spaces
-                                if (!Common.isEmpty(newName.trim())) {
+                                // trim to exclude names containing only
+                                // multiple spaces
+                                if (newName.trim().length !== 0) {
                                     if (PresetsManager.renameLocalPresetFile(columnLayout.pipeline, listItemDelegate.name, newName) === true) {
                                         appWindow.showStatus(i18n("Renamed the %1 local preset to %2", `<strong>${listItemDelegate.name}</strong>`, `<strong>${newName}</strong>`), Kirigami.MessageType.Positive); // qmllint disable
 

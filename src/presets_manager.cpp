@@ -78,6 +78,7 @@
 #include "multiband_gate_preset.hpp"
 #include "pipeline_type.hpp"
 #include "pitch_preset.hpp"
+#include "plugin_labels.hpp"
 #include "plugin_preset_base.hpp"
 #include "presets_autoload_manager.hpp"
 #include "presets_directory_manager.hpp"
@@ -271,11 +272,6 @@ auto Manager::load_blocklist(const PipelineType& pipeline_type, const nlohmann::
 }
 
 bool Manager::savePresetFile(const PipelineType& pipeline_type, const QString& name) {
-  /**
-   * TODO: we have to test if the file was really save instead of assuming we
-   * always succeed
-   */
-
   nlohmann::json json;
 
   std::filesystem::path output_file;
@@ -295,6 +291,7 @@ bool Manager::savePresetFile(const PipelineType& pipeline_type, const QString& n
       }
 
       json["output"]["plugins_order"] = list;
+      write_plugin_labels(json["output"], DbStreamOutputs::pluginLabels().toStdString(), list);
 
       write_plugins_preset(pipeline_type, plugins, json);
 
@@ -315,6 +312,7 @@ bool Manager::savePresetFile(const PipelineType& pipeline_type, const QString& n
       }
 
       json["input"]["plugins_order"] = list;
+      write_plugin_labels(json["input"], DbStreamInputs::pluginLabels().toStdString(), list);
 
       write_plugins_preset(pipeline_type, plugins, json);
 
@@ -324,11 +322,17 @@ bool Manager::savePresetFile(const PipelineType& pipeline_type, const QString& n
     }
   }
 
-  std::ofstream o(output_file.string());
+  std::ofstream o(output_file);
 
   o << std::setw(4) << json << '\n';
-
   // std::cout << std::setw(4) << json << std::endl;
+  o.close();
+
+  if (!o) {
+    util::warning(std::format("An error occurred while saving preset: {}", output_file.string()));
+
+    return false;
+  }
 
   util::debug(std::format("Saved preset: {}", output_file.string()));
 
@@ -344,9 +348,12 @@ bool Manager::add(const PipelineType& pipeline_type, const QString& name) {
     }
   }
 
-  savePresetFile(pipeline_type, name);
+  if (!savePresetFile(pipeline_type, name)) {
+    return false;
+  };
 
-  // adding this here just to increase how frequently we update the most used presets list
+  // Adding this here just to increase how frequently we update the most used
+  // presets list.
   update_used_presets_list(pipeline_type, "");
 
   return true;
@@ -367,14 +374,12 @@ bool Manager::remove(const PipelineType& pipeline_type, const QString& name) {
   std::filesystem::remove(preset_file);
 
   // Check if the removed name is the last local preset loaded.
-  if (pipeline_type == PipelineType::output) {
-    if (DbMain::lastLoadedOutputCommunityPackage().isEmpty() && name == DbMain::lastLoadedOutputPreset()) {
-      DbMain::setLastLoadedOutputPreset(DbMain::defaultLastLoadedOutputPresetValue());
-    }
-  } else if (pipeline_type == PipelineType::input) {
-    if (DbMain::lastLoadedInputCommunityPackage().isEmpty() && name == DbMain::lastLoadedInputPreset()) {
-      DbMain::setLastLoadedInputPreset(DbMain::defaultLastLoadedInputPresetValue());
-    }
+  if (pipeline_type == PipelineType::output && DbMain::lastLoadedOutputCommunityPackage().isEmpty() &&
+      name == DbMain::lastLoadedOutputPreset()) {
+    DbMain::setLastLoadedOutputPreset(DbMain::defaultLastLoadedOutputPresetValue());
+  } else if (pipeline_type == PipelineType::input && DbMain::lastLoadedInputCommunityPackage().isEmpty() &&
+             name == DbMain::lastLoadedInputPreset()) {
+    DbMain::setLastLoadedInputPreset(DbMain::defaultLastLoadedInputPresetValue());
   }
 
   util::debug(std::format("Removed preset: {}", preset_file.string()));
@@ -497,10 +502,8 @@ void Manager::write_plugins_preset(const PipelineType& pipeline_type,
                                    const QStringList& plugins,
                                    nlohmann::json& json) {
   for (const auto& name : plugins) {
-    if (auto wrapper = create_wrapper(pipeline_type, name); wrapper != std::nullopt) {
-      if (wrapper.has_value()) {
-        wrapper.value()->write(json);
-      }
+    if (auto wrapper = create_wrapper(pipeline_type, name); wrapper != std::nullopt && wrapper.has_value()) {
+      wrapper.value()->write(json);
     }
   }
 }
@@ -518,6 +521,14 @@ auto Manager::load_preset_file(const PipelineType& pipeline_type, const std::fil
   // After the plugin order list, load the blocklist and then
   // apply the parameters of the loaded plugins.
   if (load_blocklist(pipeline_type, json) && read_plugins_preset(pipeline_type, plugins, json)) {
+    const auto& pipeline = json.at(pipeline_type == PipelineType::input ? "input" : "output");
+    const auto labels = read_plugin_labels(pipeline, plugins);
+    const auto serialized_labels = QString::fromStdString(labels.dump());
+    if (pipeline_type == PipelineType::input) {
+      DbStreamInputs::setPluginLabels(serialized_labels);
+    } else {
+      DbStreamOutputs::setPluginLabels(serialized_labels);
+    }
     util::debug(std::format("Successfully loaded the preset: {}", input_file.string()));
 
     return true;
@@ -671,7 +682,7 @@ bool Manager::renameImpulseFile(const QString& name, const QString& newName) {
     auto impulse_file = std::filesystem::path{path};
 
     if (std::filesystem::exists(impulse_file)) {
-      current_path = impulse_file;
+      current_path = std::move(impulse_file);
 
       break;
     }
@@ -728,7 +739,8 @@ void Manager::autoload(const PipelineType& pipeline_type, const QString& device_
 void Manager::set_last_preset_keys(const PipelineType& pipeline_type,
                                    const QString& preset_name,
                                    const QString& package_name) {
-  // In order to avoid race conditions, the community package key should be set before the preset name.
+  // In order to avoid race conditions, the community package key should be
+  // set before the preset name.
 
   if (package_name.isEmpty()) {
     switch (pipeline_type) {

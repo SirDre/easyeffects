@@ -4,13 +4,17 @@ Date: UNRELEASED_DATE
 
 Description: 
 - Features∶
-- 
+- Effects in the input/output pipeline list can be renamed using custom labels.
+- Effects native windows can be shown even when players are not reproducing or the microphone is not recording audio.
+- Exposed level meters for LSP Loudness effect.
+- Vertical level meters in various effects UI are now showing the measurement unit.
 
 - Bug fixes∶
-- 
+- The application is not crashing anymore when an autoload preset cannot be parsed.
+- The Convolver is put in the passthrough mode when settings are reset.
 
 - Other notes∶
-- 
+- Our desktop files for applications menu and autostart service have been updated removing the `StartupNotify` key which caused a little issue on Gnome. If this change causes problems on other desktop environments, let us know in the issue section.
 
 ---
 Version: 8.3.3

@@ -28,6 +28,7 @@
 #include <pipewire/node.h>
 #include <pipewire/properties.h>
 #include <pipewire/proxy.h>
+#include <qcoreapplication.h>
 #include <qobject.h>
 #include <qtmetamacros.h>
 #include <qtypes.h>
@@ -53,6 +54,7 @@
 #include <pw_objects.hpp>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 #include "db_manager.hpp"
@@ -129,9 +131,7 @@ void NodeManager::setMonitorChannelVolumes(uint64_t serial, bool state) {
   if (auto* proxy = model_nodes.get_proxy_by_serial(serial); proxy != nullptr) {
     std::array<char, 1024U> buffer{};
 
-    /*
-     * POD code written by AI. Fuck this damn pod API. I hate it...
-     */
+    // POD code written by AI. Fuck this damn pod API. I hate it...
 
     auto builder = SPA_POD_BUILDER_INIT(buffer.data(), sizeof(buffer));  // NOLINT
 
@@ -164,17 +164,10 @@ auto NodeManager::registerNode(pw_registry* registry, uint32_t id, const char* t
     }
 
     if (std::strcmp(key_media_role, "DSP") == 0) {
-      if (const auto* key_media_category = spa_dict_lookup(props, PW_KEY_MEDIA_CATEGORY)) {
-        if (std::strcmp(key_media_category, "Filter") == 0) {
-          if (const auto* key_node_name = spa_dict_lookup(props, PW_KEY_NODE_NAME)) {
-            if (std::string node_name(key_node_name); node_name.size() > 3U) {
-              if (node_name.starts_with("ee_")) {
-                is_ee_filter = true;
-              }
-            }
-          }
-        }
-      }
+      const auto* category = spa_dict_lookup(props, PW_KEY_MEDIA_CATEGORY);
+      const auto* name = spa_dict_lookup(props, PW_KEY_NODE_NAME);
+      is_ee_filter = category && std::strcmp(category, "Filter") == 0 && name &&
+                     std::string_view(name).starts_with("ee_") && std::string_view(name).size() > 3U;
     }
   }
 
@@ -305,10 +298,9 @@ void NodeManager::onNodeInfo(void* object, const pw_node_info* info) {
   // Exclude blocklisted App id.
   // To be checked here because PW_KEY_APP_ID is not set in on_registry_global.
 
-  if (const auto* app_id = spa_dict_lookup(info->props, PW_KEY_APP_ID)) {
-    if (std::ranges::find(nm->blocklist_app_id, app_id) != nm->blocklist_app_id.end()) {
-      ignore_node = true;
-    }
+  if (const auto* app_id = spa_dict_lookup(info->props, PW_KEY_APP_ID);
+      app_id && std::ranges::find(nm->blocklist_app_id, app_id) != nm->blocklist_app_id.end()) {
+    ignore_node = true;
   }
 
   /**
@@ -317,10 +309,9 @@ void NodeManager::onNodeInfo(void* object, const pw_node_info* info) {
    * Useful to exclude OBS recording streams.
    */
 
-  if (const auto* is_capture_sink = spa_dict_lookup(info->props, PW_KEY_STREAM_CAPTURE_SINK)) {
-    if (std::strcmp(is_capture_sink, "true") == 0 && DbMain::excludeMonitorStreams()) {
-      ignore_node = true;
-    }
+  if (const auto* is_capture_sink = spa_dict_lookup(info->props, PW_KEY_STREAM_CAPTURE_SINK);
+      is_capture_sink && std::strcmp(is_capture_sink, "true") == 0 && DbMain::excludeMonitorStreams()) {
+    ignore_node = true;
   }
 
   if (nd->nd_info->media_class == tags::pipewire::media_class::input_stream) {
@@ -379,7 +370,9 @@ void NodeManager::onNodeInfo(void* object, const pw_node_info* info) {
 
   if (ignore_node) {
     // Just in case the previous tests returned false in the first callback iteration
-    nm->model_nodes.remove_by_serial(nd->nd_info->serial);
+    const auto serial = nd->nd_info->serial;
+
+    nm->model_nodes.remove_by_serial(serial);
 
     if (nd->proxy != nullptr) {
       pw_proxy_destroy(nd->proxy);
@@ -542,9 +535,9 @@ void NodeManager::onNodeInfo(void* object, const pw_node_info* info) {
   // update NodeInfo or add it if it is not in the model yet
 
   if (!nm->model_nodes.has_serial(nd->nd_info->serial)) {
-    nm->model_nodes.append(*nd->nd_info);
-
     auto nd_info_copy = *nd->nd_info;
+
+    nm->model_nodes.append(nd_info_copy);
 
     if ((nd_info_copy.media_class == tags::pipewire::media_class::source ||
          nd_info_copy.media_class == tags::pipewire::media_class::virtual_source) &&
@@ -564,9 +557,7 @@ void NodeManager::onNodeInfo(void* object, const pw_node_info* info) {
     nd->nd_info->is_blocklisted =
         blocklisted_media_name ? true : nm->model_nodes.get_node_by_id(nd->nd_info->id).is_blocklisted;
 
-    /*
-     * This information is updated elsewhere through the device object event
-     */
+    // This information is updated elsewhere through the device object event
     nd->nd_info->device_route_name = nm->model_nodes.get_node_by_id(nd->nd_info->id).device_route_name;
     nd->nd_info->device_route_description = nm->model_nodes.get_node_by_id(nd->nd_info->id).device_route_description;
 
@@ -634,12 +625,10 @@ void NodeManager::onNodeParam(void* data,
         QString format_str = "unknown";
 
         for (const auto type_info : std::to_array(spa_type_audio_format)) {
-          if (format == type_info.type) {
-            if (type_info.name != nullptr) {
-              QString long_name = type_info.name;
+          if (format == type_info.type && type_info.name != nullptr) {
+            QString long_name = type_info.name;
 
-              format_str = long_name.sliced(long_name.lastIndexOf(":") + 1);
-            }
+            format_str = long_name.sliced(long_name.lastIndexOf(":") + 1);
           }
         }
 
@@ -732,7 +721,9 @@ void NodeManager::onDestroyNodeProxy(void* data) {
 
   nd->nd_info->proxy = nullptr;
 
-  nm->model_nodes.remove_by_serial(nd->nd_info->serial);
+  const auto serial = nd->nd_info->serial;
+
+  nm->model_nodes.remove_by_serial(serial);
 
   util::debug(std::format("{} {} {} has been removed", nd->nd_info->media_class.toStdString(), nd->nd_info->id,
                           nd->nd_info->name.toStdString()));

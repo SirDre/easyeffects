@@ -287,16 +287,18 @@ void on_filter_state_changed(void* userdata,
   }
 }
 
-const struct pw_filter_events filter_events = {.version = 0,
-                                               .destroy = nullptr,
-                                               .state_changed = on_filter_state_changed,
-                                               .io_changed = nullptr,
-                                               .param_changed = nullptr,
-                                               .add_buffer = nullptr,
-                                               .remove_buffer = nullptr,
-                                               .process = on_process,
-                                               .drained = nullptr,
-                                               .command = nullptr};
+const struct pw_filter_events filter_events = {
+    .version = 0,
+    .destroy = nullptr,
+    .state_changed = on_filter_state_changed,
+    .io_changed = nullptr,
+    .param_changed = nullptr,
+    .add_buffer = nullptr,
+    .remove_buffer = nullptr,
+    .process = on_process,
+    .drained = nullptr,
+    .command = nullptr,
+};
 
 }  // namespace
 
@@ -432,7 +434,7 @@ PluginBase::PluginBase(std::string tag,
   native_ui_timer->setInterval(static_cast<long>(1000.0 / DbMain::lv2uiUpdateFrequency()));
 
   connect(native_ui_timer, &QTimer::timeout, this, [&] {
-    if (!connected_to_pw || lv2_wrapper == nullptr || !lv2_wrapper->has_ui()) {
+    if (lv2_wrapper == nullptr || !lv2_wrapper->has_ui()) {
       return;
     }
 
@@ -569,8 +571,6 @@ void PluginBase::set_node_group(const std::string& value) const {
 }
 
 void PluginBase::disconnect_from_pw() {
-  native_ui_timer->stop();
-
   pm->lock();
 
   set_active(false);
@@ -616,10 +616,32 @@ auto PluginBase::get_latency_seconds() -> float {
 }
 
 void PluginBase::showNativeUi() {
+  if (lv2_wrapper != nullptr && lv2_wrapper->found_plugin && !lv2_wrapper->has_instance()) {
+    /**
+     * The LV2 instance is only created once audio goes through the filter
+     * and PipeWire tells us the sampling rate. When the pipeline is idle we
+     * use PipeWire's default rate and quantum so that the
+     * native window can be shown. If the audio arrives with a different rate
+     * setup() is called again and the instance is recreated.
+     */
+
+    if (rate == 0U) {
+      rate = pm->defaultClockRate.toUInt();
+      rate = (rate != 0U) ? rate : 48000U;
+    }
+
+    if (n_samples == 0U) {
+      n_samples = pm->defaultQuantum.toUInt();
+      n_samples = (n_samples != 0U) ? n_samples : 1024U;
+    }
+
+    setup();
+  }
+
   native_ui_timer->start();
 
-  // using invokeMethod to force this code to run in the base class worker thread and
-  // avoid load in QML or main thread.
+  // using invokeMethod to force this code to run in the base class
+  // worker thread and avoid load in QML or main thread.
 
   // NOLINTBEGIN(clang-analyzer-cplusplus.NewDeleteLeaks)
   QMetaObject::invokeMethod(
